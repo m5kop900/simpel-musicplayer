@@ -5,6 +5,14 @@
   "description": "Simple, a local folder-based music player",
   "author": "Simple <simple@example.com>",
   "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zen-ith4/simpel-musicplayer.git"
+  },
+  "homepage": "https://github.com/zen-ith4/simpel-musicplayer#readme",
+  "bugs": {
+    "url": "https://github.com/zen-ith4/simpel-musicplayer/issues"
+  },
   "main": "main.js",
   "scripts": {
     "start": "electron .",

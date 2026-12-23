@@ -2,7 +2,7 @@
    preload.js exposes window.native; when it exists these functions replace the web ones. */
 if (window.native){
   const N = window.native;
-  const toUrl = p => 'file://' + (p[0] === '/' ? '' : '/') + encodeURI(p.replace(/\\/g, '/')).replace(/[#?]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
+  const toUrl = p => N.toUrl ? N.toUrl(p) : 'file://' + (p[0] === '/' ? '' : '/') + encodeURI(p.replace(/\\/g, '/')).replace(/[#?]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
   const fromNative = async root => {
     const rels = await N.scan(root), sep = root.includes('\\') ? '\\' : '/';
     const lib = newLib(root.split(/[\\/]/).filter(Boolean).pop() || root); lib.path = root;

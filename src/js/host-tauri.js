@@ -26,6 +26,10 @@
     relaunch: () => invoke('relaunch')
   };
   window.native = N;
+  // Tauri's asset protocol is cross-origin from the webview; CORS mode is required
+  // before MediaElementAudioSourceNode (the equalizer graph) can read the audio.
+  const au = document.getElementById('au');
+  if (au) au.crossOrigin = 'anonymous';
   // e.code is the physical key, so this also works with a Persian keyboard layout
   addEventListener('keydown', e => {
     if (!(e.ctrlKey || e.metaKey) || e.altKey || !(e.code in ZOOM_KEYS)) return;

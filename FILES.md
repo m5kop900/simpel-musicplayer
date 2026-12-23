@@ -83,7 +83,7 @@ Markup includes the header (back/fwd/home/settings/queue/equalizer/refresh/searc
 | `js/theme.js` | Theme handling: dark/light mode detection, `nativeTheme` sync, applying theme classes to `<html>`. |
 | `js/host.js` | Browser (non-Electron) host implementation. Provides file-picker/folder access via `<input type="file" webkitdirectory>` fallback when running in a plain browser. |
 | `js/host-electron.js` | Native host implementation. Overrides `Host` when `window.native` exists, delegating folder pick/scan/read/cover operations to the native backend (Electron preload or Tauri bridge). Uses `window.native.toUrl` when provided so media loads through the Tauri asset protocol. |
-| `js/host-tauri.js` | Tauri bridge. When `window.__TAURI__` is present it defines `window.native` (same API as `preload.js`) using Tauri `invoke`, events and `convertFileSrc`, plus the Ctrl/Cmd +/-/0 zoom shortcuts. |
+| `js/host-tauri.js` | Tauri bridge. When `window.__TAURI__` is present it defines `window.native` (same API as `preload.js`) using Tauri `invoke`, events and `convertFileSrc`, enables CORS mode on the audio element so the Web Audio equalizer can process asset-protocol media, plus the Ctrl/Cmd +/-/0 zoom shortcuts. |
 | `js/state.js` | Application state: current sources, folders, tracks, queue, playing track, recents, covers, settings. Central store read by render/player/etc. |
 | `js/render.js` | DOM rendering: folder tree, track/album lists, now-playing UI, search results, info panel. Reads from `state`. |
 | `js/player.js` | Audio playback control: `<audio>` element management, play/pause, prev/next, seek, volume, mute, Media Session API integration (hardware media keys). |

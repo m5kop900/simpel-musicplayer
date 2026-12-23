@@ -3,6 +3,8 @@ function render(){renderSide(); renderMain(); if (lib) paintCovers()}
 
 function renderSide(){
   $('#home').classList.toggle('on', view.kind === 'home' && !q); $('#setBtn').classList.toggle('on', view.kind === 'settings' && !q); $('#lyrBtn').classList.toggle('on', view.kind === 'lyrics' && !q);
+  $('#queueBtn').classList.toggle('on', view.kind === 'queue' && !q); $('#eqBtn').classList.toggle('on', view.kind === 'equalizer' && !q);
+  if (typeof syncQueueBadge === 'function'){syncQueueBadge(); setQueueBadgeTitle()}
   const item = (n, d) => `<button data-go="${esc(n.path)}" class="${view.kind === 'folder' && view.path === n.path && !q ? 'on' : ''}" title="${esc(album(n))}" style="--d:${d}">${cov(n, 'xs')}<span>${esc(album(n))}</span></button>` + n.dirs.map(c => item(c, d + 1)).join('');
   $('#tree').innerHTML = `<button data-fav-view title="Favorites" class="${view.kind === 'fav' && !q ? 'on' : ''}"><div class="cov xs fv">${HEART}</div><span>Favorites</span></button>` + (lib ? lib.root.dirs.map(d => item(d, 0)).join('') : '');
 }
@@ -90,6 +92,8 @@ function renderMain(){
   }
   if (view.kind === 'settings') return renderSettings(m);
   if (view.kind === 'lyrics') return renderLyrics(m);
+  if (view.kind === 'queue') return renderQueue(m);
+  if (view.kind === 'equalizer') return renderEqualizer(m);
   if (view.kind === 'home' || !lib) return renderHome(m);
   if (view.kind === 'fav') return renderList(m, 'Favorites', lib.all.filter(t => favs.has(tkey(t))), 'Tap the heart on any track to add it here.');
   const node = lib.nodes[view.path] || lib.root, parts = node.path ? node.path.split('/') : [];
@@ -99,7 +103,7 @@ function renderMain(){
   const allFolders = folderDescendants(node);
   const folderRow = d => `<div class="row f" data-go="${esc(d.path)}">${cov(d, 'sm')}<span class="t">${esc(album(d))}<small>${esc(d.path)}</small></span><span></span><span class="d">${d.count} tracks</span></div>`;
   m.innerHTML = `<div class="inner"><div class="crumbs">${chain.map(n => `<button data-go="${esc(n.path)}">${esc(album(n))}</button>`).join(' / ')}</div>
-  <div class="head">${cov(node, 'lg')}<div><h1>${esc(album(node))}</h1><p class="meta" style="margin:0">${node.tracks.length} tracks${node.dirs.length ? ' · ' + node.dirs.length + ' folders' : ''}</p><div class="acts">${node.tracks.length ? '<button class="btn sm" data-act="shuf">Shuffle</button>' : ''}${node.dirs.length ? `<button class="btn sec sm" data-act="shufall">Shuffle all (${node.count})</button>` : ''}<button class="btn sec sm" data-act="rename">Rename</button><button class="btn sec sm" data-act="cover">Change cover</button></div></div></div><section>${folderToolbar()}<div id="folderRows"></div></section><section id="trackSection"></section></div>`;
+  <div class="head">${cov(node, 'lg')}<div><h1>${esc(album(node))}</h1><p class="meta" style="margin:0">${node.tracks.length} tracks${node.dirs.length ? ' · ' + node.dirs.length + ' folders' : ''}</p><div class="acts">${node.tracks.length ? '<button class="btn sm" data-act="shuf">Shuffle</button>' : ''}${node.tracks.length ? '<button class="btn sec sm" data-act="qadd">Add to queue</button>' : ''}${node.tracks.length ? '<button class="btn sec sm" data-act="qnext">Play next</button>' : ''}${node.dirs.length ? `<button class="btn sec sm" data-act="shufall">Shuffle all (${node.count})</button>` : ''}<button class="btn sec sm" data-act="rename">Rename</button><button class="btn sec sm" data-act="cover">Change cover</button></div></div></div><section>${folderToolbar()}<div id="folderRows"></div></section><section id="trackSection"></section></div>`;
 
   // without a search: subfolders, then this folder's tracks.
   // with a search: matching folders first, then tracks inside those folders, then other tracks whose name matches.
@@ -138,18 +142,33 @@ function renderMain(){
 }
 
 /* lazy duration loading for the tracks currently on screen */
-let durRun = 0;
+let durRun = 0, durProbeChain = Promise.resolve();
+function probeDuration(t){
+  if (t.dur != null) return Promise.resolve(t.dur);
+  if (t._durP) return t._durP;
+  const job = durProbeChain = durProbeChain.then(async () => {
+    if (t.dur != null) return t.dur;
+    const a = new Audio(); a.preload = 'metadata';
+    let u = null;
+    try{
+      u = await Host.url(t);
+      t.dur = await new Promise(res => {a.onloadedmetadata = () => res(a.duration); a.onerror = () => res(NaN); a.src = u});
+    }catch(e){t.dur = NaN}
+    finally {if (u){try{URL.revokeObjectURL(u)}catch(e){}} try{a.removeAttribute('src'); a.load()}catch(e){}}
+    return t.dur;
+  }).catch(e => {t.dur = NaN; return NaN}).finally(() => {delete t._durP});
+  t._durP = job;
+  return job;
+}
 async function lazyDurations(list){
   hydrateRows();
-  const run = ++durRun, a = new Audio(); a.preload = 'metadata';
+  const run = ++durRun;
   for (const t of list){
     if (run !== durRun) return;
     if (t.dur != null) continue;
-    try{
-      const u = await Host.url(t);
-      t.dur = await new Promise(res => {a.onloadedmetadata = () => res(a.duration); a.onerror = () => res(NaN); a.src = u});
-      URL.revokeObjectURL(u);
-    }catch(e){t.dur = NaN}
+    const d = await probeDuration(t);
+    if (run !== durRun) return;
+    t.dur = d;
     const el = document.querySelector(`[data-d="${CSS.escape(t.path)}"]`); if (el) el.textContent = fmt(t.dur);
   }
 }

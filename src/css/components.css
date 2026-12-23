@@ -85,9 +85,12 @@ dialog.rename-dialog::backdrop{background:rgba(0,0,0,.42)}
 .cov{background:var(--bg-soft) center/cover;border:1px solid var(--line);border-radius:4px;display:grid;place-items:center;font:400 22px var(--serif);color:var(--ink-3);flex:none}
 .cov.sm{width:40px;height:40px}.cov.md{width:52px;height:52px}.cov.lg{width:176px;height:176px;font-size:64px}
 .head{display:flex;gap:32px;align-items:flex-end;margin-bottom:40px}
-.acts{display:flex;gap:8px;margin-top:16px}
+.acts{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
 .btn.sm{padding:6px 12px;font-size:13px}
 .row .t small{display:block;font-size:12px;font-weight:400;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis}
 .heart{color:var(--ink-3);display:grid;place-items:center}.heart:hover,.heart.on{color:var(--ink)}.heart.on svg{fill:currentColor}
 .heart svg,.hi svg,.row .n svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linejoin:round}
+.qbtn{width:28px;height:28px;border-radius:5px;color:var(--ink-3);display:grid;place-items:center;flex:none}
+.qbtn:hover,.qbtn:focus-visible{color:var(--ink);background:var(--bg-soft)}
+.qbtn svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round}
 .hi{display:inline-block;vertical-align:-3px;margin-right:8px}

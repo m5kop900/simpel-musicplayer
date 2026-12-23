@@ -8,7 +8,7 @@ A folder-based local music player built with Electron. This document describes e
 
 | File | Purpose |
 |------|---------|
-| `package.json` | Project manifest. Defines scripts (`start`, `build`, `build:win`, `build:linux`), dev dependencies (`electron`, `electron-builder`), and Electron builder configuration (app ID, icon, output dir, NSIS/Win/Linux targets). |
+| `package.json` | Project manifest. Defines scripts (`start`, `test`, `build`, `build:win`, `build:linux`), dev dependencies (`electron`, `electron-builder`), and Electron builder configuration (app ID, icon, output dir, NSIS/Win/Linux targets). |
 | `main.js` | Electron main process. Creates the app window, exposes IPC handlers (`pick`, `scan`, `read`, `readText`, `size`, `sources`, `setSources`, `recents`, `addRecent`, `saveCover`, `covers`), and manages saved sources/recents/covers inside the userData folder. |
 | `preload.js` | Preload script bridging main process and renderer. Exposes a safe `window.native` API via `contextBridge` so the page can pick folders, scan, read audio bytes/text, manage sources/recents/covers, without giving the renderer direct Node access. |
 | `README.md` | User-facing guide: how to run (`npm install && npm start`), how to build for Windows/Linux, where things live, and notes about `app.asar` packaging. |
@@ -32,7 +32,9 @@ The page skeleton and markup only. Loads the CSS files in this order:
 4. `css/tracklist.css`
 5. `css/player.css`
 6. `css/components.css`
-7. `css/responsive.css`
+7. `css/queue.css`
+8. `css/equalizer.css`
+9. `css/responsive.css`
 
 Then loads the JS files in this exact order (they share one global scope, no modules):
 1. `js/theme.js`
@@ -47,11 +49,12 @@ Then loads the JS files in this exact order (they share one global scope, no mod
 10. `js/lyrics.js`
 11. `js/card.js`
 12. `js/queue.js`
-13. `js/events.js`
-14. `js/layout.js`
-15. `js/main.js`
+13. `js/eq.js`
+14. `js/events.js`
+15. `js/layout.js`
+16. `js/main.js`
 
-Markup includes the header (back/fwd/home/settings/refresh/search/info), sidebar (folder tree + "Open folder"), main content area, resizable panes, footer player bar (shuffle/prev/play/next/repeat, seek, volume, mute, favorites, lyrics), fallback file inputs, `<audio>` element, and a rename-album dialog.
+Markup includes the header (back/fwd/home/settings/queue/equalizer/refresh/search/info), sidebar (folder tree + "Open folder"), main content area, resizable panes, footer player bar (shuffle/prev/play/next/repeat, seek, volume, mute, favorites, lyrics), fallback file inputs, `<audio>` element, rename-album dialog, queue-action dialog, and equalizer preset dialog.
 
 ---
 
@@ -65,6 +68,8 @@ Markup includes the header (back/fwd/home/settings/refresh/search/info), sidebar
 | `tracklist.css` | Styles for the track/album list rendering (rows, covers, titles, hover states). |
 | `player.css` | Footer player controls: buttons, seek bar, volume, now-playing info, toggle states (shuffle/repeat/favorite). |
 | `components.css` | Reusable UI components: buttons, inputs, dialogs, labels, badges. |
+| `queue.css` | Queue panel, rows, live playing/paused/ended and next indicators, active progress bar, drag/reorder indicators, queue badge, and queue dialog styles. |
+| `equalizer.css` | Equalizer panel, vertical band sliders, preamp, bass control, presets and responsive layout. |
 | `responsive.css` | Media queries and layout adjustments for narrow/wide viewports. |
 
 ---
@@ -84,8 +89,9 @@ Markup includes the header (back/fwd/home/settings/refresh/search/info), sidebar
 | `js/metadata.js` | Audio metadata parsing (ID3-ish): title, artist, album, duration, embedded cover art extraction from audio files. |
 | `js/lyrics.js` | `.lrc` lyrics file reading and timed display synchronized with playback position. |
 | `js/card.js` | Album/track card UI: detail view, cover art display, rename album dialog. |
-| `js/queue.js` | Playback queue management: add/remove/reorder tracks, shuffle/repeat modes, next/previous track selection. |
-| `js/events.js` | Global event wiring: keyboard shortcuts (space, arrows, media keys), mouse back/forward, drag-to-resize panes, button clicks, drag-and-drop. |
+| `js/queue.js` | Playback queue entries and panel: add/remove/clear, Play Next, drag-and-drop and keyboard reorder, shuffle/repeat, previously/next selection, live row state/progress/next/badge updates, localStorage persistence/restore, unavailable-track handling. |
+| `js/eq.js` | 10-band Web Audio equalizer with dedicated bass low-shelf control: biquad filters, preamp, safety limiter, 11 built-in presets + Custom, custom preset save/rename/delete, persistence, output sink sync, and responsive UI. |
+| `js/events.js` | Global event wiring: keyboard shortcuts (space, arrows, media keys), mouse back/forward, drag-to-resize panes, button clicks, queue menus/actions, drag-and-drop. |
 | `js/layout.js` | Resizable pane logic: dragging the main grips to resize sidebar/main/info, double-click to reset/collapse. |
 | `js/main.js` | Boot script. Initializes everything: theme, host selection, state, event listeners, renders the initial view, opens last-used folder on startup. |
 
@@ -104,6 +110,18 @@ Bundled so the app works offline without fetching fonts from a CDN.
 
 ---
 
+## `tests/` — Automated tests
+
+| File | Purpose |
+|------|---------|
+| `tests/helpers.js` | Node `vm` loaders and lightweight DOM/localStorage/Web Audio stubs so the real scripts can be tested without a browser. |
+| `tests/queue.test.js` | Queue behavior: add/remove/clear, Play Next ordering, reorder/active tracking, duplicates, auto-advance/repeat, persistence and restore, unavailable URLs/files, media errors, library resync, row markup, and live panel/progress/badge updates. |
+| `tests/equalizer.test.js` | Equalizer behavior: graph construction/routing, filter types/Q/frequencies, dB gain units and smoothing, bass low-shelf control, all presets and reset, custom preset validation/persistence, Web Audio unsupported fallback, sink routing, and accessible UI markup. |
+
+Run with `npm test` (Node's built-in test runner, no extra dependencies).
+
+---
+
 ## How the pieces fit together
 
 1. **Boot:** `npm start` → Electron launches `main.js` → creates a window loading `src/index.html`.
@@ -111,7 +129,7 @@ Bundled so the app works offline without fetching fonts from a CDN.
 3. **Host selection:** `js/host.js` is the browser fallback; `js/host-electron.js` overrides it when `window.native` exists (Electron mode).
 4. **State + Render:** `js/main.js` boots `state`, `render`, `player`, etc. User picks a folder → `native.pickFolder()`/`native.scan()` → file list returned → `state` updated → `render` draws the tree/tracklist.
 5. **Playback:** Clicking a track → `player` loads it into `<audio>`, `metadata` parses tags/cover, `lyrics` loads `.lrc` if present, Media Session handles hardware keys.
-6. **Persistence:** Sources, recents, and covers are saved as JSON files inside Electron's `userData` folder (not next to the app binary).
+6. **Persistence:** Sources, recents, and covers are saved as JSON files inside Electron's `userData` folder (not next to the app binary). The queue (`simple.queue.v1`) and equalizer settings/presets (`simple.eq.v1`) are saved in the renderer's `localStorage`.
 
 ---
 

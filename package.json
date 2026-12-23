@@ -16,6 +16,7 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
+    "test": "node --test",
     "build:win": "electron-builder --win",
     "build:linux": "electron-builder --linux",
     "build": "electron-builder --win --linux"

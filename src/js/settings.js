@@ -8,7 +8,9 @@ async function applyOutput(){
   const id = outputId();
   try{
     const there = id && (await outputs()).some(d => d.deviceId === id);
-    await au.setSinkId(there ? id : '');
+    const sink = there ? id : '';
+    try{await au.setSinkId(sink)}catch(e){console.warn('Could not switch audio output', e)}
+    if (typeof applyEqualizerSinkId === 'function') await applyEqualizerSinkId(sink);
   }catch(e){console.warn('Could not switch audio output', e)}
 }
 if (canPickOutput){

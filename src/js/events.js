@@ -20,6 +20,27 @@ function askForAlbumName(initial){
   });
 }
 $('#open').onclick = open;
+function askQueueAction(t){
+  const dialog = $('#queueDialog'), trackEl = $('#queueDialogTrack');
+  const cancel = $('#qdCancel'), add = $('#qdAdd'), next = $('#qdNext');
+  trackEl.textContent = t ? t.name : '';
+  return new Promise(resolve => {
+    let result = null;
+    const finish = value => {result = value; if (dialog.open) dialog.close()};
+    const doCancel = () => finish(null);
+    const doAdd = () => finish('add');
+    const doNext = () => finish('next');
+    const cancelKey = e => {e.preventDefault(); finish(null)};
+    const closed = () => {
+      cancel.removeEventListener('click', doCancel); add.removeEventListener('click', doAdd); next.removeEventListener('click', doNext);
+      dialog.removeEventListener('cancel', cancelKey); resolve(result);
+    };
+    cancel.addEventListener('click', doCancel); add.addEventListener('click', doAdd); next.addEventListener('click', doNext);
+    dialog.addEventListener('cancel', cancelKey);
+    dialog.addEventListener('close', closed, {once: true});
+    dialog.showModal(); next.focus();
+  });
+}
 let hist = [{kind: 'home'}], hi = 0;
 function syncNav(){$('#back').disabled = hi <= 0; $('#fwd').disabled = hi >= hist.length - 1}
 const vkey = o => o.kind + '|' + (o.path || '');
@@ -33,6 +54,8 @@ function stepHist(d){
   hist[hi].q = q; hi = i; view = hist[i]; q = hist[i].q || ''; $('#q').value = q; syncNav(); render();
 }
 $('#home').onclick = () => nav({kind: 'home'});
+$('#queueBtn').onclick = () => nav({kind: 'queue'});
+$('#eqBtn').onclick = () => nav({kind: 'equalizer'});
 $('#lyrBtn').onclick = () => view.kind === 'lyrics' && !q && hi > 0 ? stepHist(-1) : nav({kind: 'lyrics'});
 $('#back').onclick = () => stepHist(-1);
 $('#fwd').onclick = () => stepHist(1);
@@ -48,7 +71,7 @@ function session(t, m = {}){
 }
 if ('mediaSession' in navigator){
   const h = (a, f) => {try{navigator.mediaSession.setActionHandler(a, f)}catch(e){}};
-  h('play', () => au.play()); h('pause', () => au.pause());
+  h('play', () => startPlayback()); h('pause', () => au.pause());
   h('previoustrack', () => $('#prev').click()); h('nexttrack', () => step(1));
   h('seekto', d => {au.currentTime = d.seekTime});
 }
@@ -73,8 +96,9 @@ async function rescan(manual){
     }
     if (changed){
       sources = next;
-      const by = new Map(next.flatMap(s => s.all).map(t => [t.path, t])), re = t => by.get(t.path) || t;
-      cur = cur && re(cur); queue = queue.map(re); base = base.map(re);
+      const by = new Map(next.flatMap(s => s.all).map(t => [t.path, t]));
+      if (typeof queueResyncLibrary === 'function') queueResyncLibrary(by);
+      else cur = cur && (by.get(cur.path) || cur);
       afterSources(); const m = $('#main'), st = m.scrollTop; render(); m.scrollTop = st;
     }
   } finally {
@@ -95,13 +119,13 @@ $('#coverIn').onchange = async e => {
 };
 document.addEventListener('click', async e => {
   const at = s => e.target.closest(s);
-  const act = at('[data-act]'), currentFav = at('[data-current-fav]'), fav = at('[data-fav]'), go = at('[data-go]'), row = at('.row[data-i]'), rf = at('[data-rf]');
+  const act = at('[data-act]'), currentFav = at('[data-current-fav]'), fav = at('[data-fav]'), go = at('[data-go]'), row = at('.row[data-i]'), rf = at('[data-rf]'), qmenu = at('[data-qmenu]');
   if (currentFav){toggleFavorite(cur); return}
   if (act){
     const a = act.dataset.act, n = lib && (lib.nodes[view.path] || lib.root);
     if (a === 'open') return open();
     if (a === 'showall'){const c = $('.cards'); c.classList.toggle('all'); act.textContent = c.classList.contains('all') ? 'Show less' : 'Show all'; return}
-    if (a === 'rm'){sources.splice(+act.dataset.s, 1); afterSources(); return render()}
+    if (a === 'rm'){sources.splice(+act.dataset.s, 1); afterSources(); if (typeof queueResyncLibrary === 'function' && lib) queueResyncLibrary(new Map(lib.all.map(t => [t.path, t]))); return render()}
     if (a === 'theme'){localStorage.setItem('simple.theme', act.dataset.v); const t = act.dataset.v, r = document.documentElement; t === 'system' ? delete r.dataset.theme : r.dataset.theme = t; return render()}
     if (a === 'zoom') return window.native.zoom(+act.dataset.v);
     if (a === 'hw'){await window.native.setHwAccel(act.dataset.v === '1'); return render()}
@@ -109,6 +133,8 @@ document.addEventListener('click', async e => {
     if (a === 'cover') return $('#coverIn').click();
     if (a === 'shuf') return startShuffle(n.tracks);
     if (a === 'shufall') return startShuffle(deep(n));
+    if (a === 'qadd'){queueAdd(n.tracks, 'end'); return}
+    if (a === 'qnext'){queueAdd(n.tracks, 'next'); return}
     if (a === 'rename'){
       const v = await askForAlbumName(album(n)); if (v === null) return;
       const s = v.trim(); if (s && s !== n.name) names[akey(n)] = s; else delete names[akey(n)];
@@ -119,6 +145,15 @@ document.addEventListener('click', async e => {
     toggleFavorite(shown[fav.dataset.fav]);
     return !q && view.kind === 'fav' ? render() : undefined;
   }
+  if (qmenu){
+    const t = shown[+qmenu.dataset.qmenu];
+    if (!t) return;
+    askQueueAction(t).then(action => {
+      if (action === 'next') queueAdd([t], 'next');
+      else if (action === 'add') queueAdd([t], 'end');
+    });
+    return;
+  }
   if (at('[data-settings]')) return nav({kind: 'settings'});
   if (at('[data-fav-view]')) return nav({kind: 'fav'});
   if (go) return nav({kind: 'folder', path: go.dataset.go});
@@ -126,7 +161,7 @@ document.addEventListener('click', async e => {
   const ly = at('.lyr.sync p'); if (ly && lyr){au.currentTime = lyr.lines[+ly.dataset.i].t / 1000; return}
   if (row){
     const t = shown[row.dataset.i];
-    if (t === cur){if (au.paused) au.play(); else au.pause(); return}
+    if (t === cur){if (au.paused) startPlayback(); else au.pause(); return}
     return play(t, [...shown]);
   }
 });

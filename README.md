@@ -13,13 +13,17 @@ Local, folder-based music player. One codebase: `src/index.html` also runs in a 
 Build the Windows exe on Windows (or Linux with Wine installed) and the deb/AppImage on Linux or WSL.
 Replace `build/icon.png` (512x512 or larger) with your own icon, and set your name in `package.json`.
 
+## Test
+    npm test              # Node's built-in test runner (no extra dependencies)
+
 ## Where things live
 - `main.js`: window, folder dialog, folder scan, recents, saved covers (inside the app's userData folder).
 - `preload.js`: the small safe bridge the page can call (`window.native`).
 - `src/index.html`: the page skeleton (markup only). It links the files below.
-- `src/css/`: styles, loaded in this order: fonts, base, layout, tracklist, player, components, responsive.
+- `src/css/`: styles, loaded in this order: fonts, base, layout, tracklist, player, components, queue, equalizer, responsive.
 - `src/js/`: plain scripts that share one global scope (no modules, so it also works from `file://`). **Load order matters** and is set in `index.html`:
-  theme, host (browser file access), host-electron (overrides Host when `window.native` exists), state, render, player, settings, tracks, metadata, lyrics, card, queue, events, layout, main (boot).
+  theme, host (browser file access), host-electron (overrides Host when `window.native` exists), state, render, player, settings, tracks, metadata, lyrics, card, queue, eq (10-band equalizer), events, layout, main (boot).
+- `tests/`: unit tests for the queue (including live panel, progress and badge updates) and equalizer using `node:test` and `vm` with lightweight DOM/Web Audio stubs.
 - `src/fonts/`: bundled fonts, so it works offline.
 
 ## About "no source code on the user's system"

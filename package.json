@@ -19,9 +19,13 @@
     "test": "node --test",
     "build:win": "electron-builder --win",
     "build:linux": "electron-builder --linux",
-    "build": "electron-builder --win --linux"
+    "build": "electron-builder --win --linux",
+    "tauri": "tauri",
+    "tauri:dev": "tauri dev",
+    "tauri:build": "tauri build"
   },
   "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1",
     "electron": "^44.9.0",
     "electron-builder": "^26.15.3"
   },

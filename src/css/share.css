@@ -1,0 +1,6 @@
+.net input:not([type=checkbox]){font:inherit;color:var(--ink);background:var(--bg-soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;width:min(420px,100%)}
+.net-check{display:flex;gap:8px;padding:4px 0}
+.net-row{display:flex;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.net-row span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.net-row small{color:var(--ink-3)}
+.net-url{user-select:all}

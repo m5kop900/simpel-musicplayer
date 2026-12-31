@@ -3,6 +3,7 @@ function render(){renderSide(); renderMain(); if (lib) paintCovers()}
 
 function renderSide(){
   $('#home').classList.toggle('on', view.kind === 'home' && !q); $('#setBtn').classList.toggle('on', view.kind === 'settings' && !q); $('#lyrBtn').classList.toggle('on', view.kind === 'lyrics' && !q);
+  $('#netBtn').classList.toggle('on', view.kind === 'net' && !q);
   $('#queueBtn').classList.toggle('on', view.kind === 'queue' && !q); $('#eqBtn').classList.toggle('on', view.kind === 'equalizer' && !q);
   if (typeof syncQueueBadge === 'function'){syncQueueBadge(); setQueueBadgeTitle()}
   const item = (n, d) => `<button data-go="${esc(n.path)}" class="${view.kind === 'folder' && view.path === n.path && !q ? 'on' : ''}" title="${esc(album(n))}" style="--d:${d}">${cov(n, 'xs')}<span>${esc(album(n))}</span></button>` + n.dirs.map(c => item(c, d + 1)).join('');
@@ -94,6 +95,7 @@ function renderMain(){
   if (view.kind === 'lyrics') return renderLyrics(m);
   if (view.kind === 'queue') return renderQueue(m);
   if (view.kind === 'equalizer') return renderEqualizer(m);
+  if (view.kind === 'net') return renderNet(m);
   if (view.kind === 'home' || !lib) return renderHome(m);
   if (view.kind === 'fav') return renderList(m, 'Favorites', lib.all.filter(t => favs.has(tkey(t))), 'Tap the heart on any track to add it here.');
   const node = lib.nodes[view.path] || lib.root, parts = node.path ? node.path.split('/') : [];

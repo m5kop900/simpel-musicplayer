@@ -33,7 +33,7 @@
     "appId": "com.simple.music",
     "productName": "Simple",
     "asar": true,
-    "files": ["main.js", "preload.js", "src/**/*", "build/icon.png"],
+    "files": ["main.js", "preload.js", "share-server.js", "src/**/*", "build/icon.png"],
     "directories": { "output": "dist" },
     "win": { "icon": "build/icon.png", "target": [ { "target": "nsis", "arch": ["x64"] }, { "target": "portable", "arch": ["x64"] } ] },
     "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true },

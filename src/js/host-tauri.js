@@ -23,6 +23,10 @@
     setHwAccel: on => invoke('set_hw_accel', { on: !!on }),
     zoom: d => invoke('zoom', { d }),
     onZoom: cb => T.event.listen('zoomed', e => cb(e.payload)),
+    shareStart: cfg => invoke('share_start', { cfg }),
+    shareStop: () => invoke('share_stop'),
+    shareStatus: () => invoke('share_status'),
+    shareDownload: (url, name) => invoke('share_download', { url, name }),
     relaunch: () => invoke('relaunch')
   };
   window.native = N;

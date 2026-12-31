@@ -2,6 +2,8 @@
 // window, folder dialog, folder scan, recents, saved covers and settings live here.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod share;
+
 use std::collections::HashMap;
 use std::fs;
 use std::io::{Read, Seek, SeekFrom};
@@ -349,7 +351,11 @@ fn main() {
             get_settings,
             set_hw_accel,
             zoom,
-            relaunch
+            relaunch,
+            share::share_start,
+            share::share_stop,
+            share::share_status,
+            share::share_download
         ])
         .setup(|app| {
             if let Some(win) = app.get_webview_window("main") {

@@ -4,6 +4,7 @@ const path = require('path'), fs = require('fs'), crypto = require('crypto');
 const AUDIO = /\.(mp3|flac|wav|ogg|oga|m4a|aac|opus|weba)$/i;
 const COVER = /^(cover|folder|front|album|art)\.(jpe?g|png|webp)$/i;
 let win;
+require('./share-server').register(ipcMain, app);
 app.commandLine.appendSwitch('enable-features', 'HardwareMediaKeyHandling,MediaSessionService');
 
 const data = f => path.join(app.getPath('userData'), f);

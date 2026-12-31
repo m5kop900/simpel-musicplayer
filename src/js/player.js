@@ -67,6 +67,8 @@ async function loadCurrentTrack(t, opts = {}){
   }
   if (seq !== loadSeq || cur !== t) return;
   curUrl = url;
+  // another origin needs CORS mode, or the equalizer graph plays silence
+  au.crossOrigin = t.remote || globalThis.__TAURI__ ? 'anonymous' : null;
   au.src = curUrl;
   if (pendingSeekTime > 0){
     const target = pendingSeekTime;

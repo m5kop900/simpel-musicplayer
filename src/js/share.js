@@ -1,0 +1,140 @@
+/* ============ 6. NETWORK SHARING: host this library, or connect to another device ============ */
+let netTab = 'connected', netRemote = null, netOpen = null, netQ = '', netBusy = false, netErr = '';
+const netSel = {all: true, fav: false, queue: false, dirs: new Set(), tracks: new Set()};
+const netSaved = k => localStorage.getItem('simple.net.' + k) || '';
+
+async function netConnect(address, password){
+  let base = address.trim().replace(/^http:\/\//, '').replace(/\/+$/, '');
+  if (!base.includes(':')) base += ':47800';
+  base = 'http://' + base;
+  const key = password ? '?key=' + encodeURIComponent(password) : '';
+  const get = async p => {
+    const r = await fetch(base + p, {signal: AbortSignal.timeout(20000)});
+    if (r.status === 401) throw new Error('Wrong password');
+    if (!r.ok) throw new Error('Host answered ' + r.status);
+    return r.json();
+  };
+  const info = await get('/api/info');
+  if (info.app !== 'plainsong') throw new Error('This is not a Plainsong or Simple host');
+  const data = await get('/api/library' + key), dirs = {};
+  const tracks = data.tracks.map(r => {
+    const url = `${base}/api/track/${encodeURIComponent(r.id)}${key}`, al = String(r.album || info.name);
+    const dir = dirs[al] ||= {name: al, path: 'remote:' + base + '/' + al, dirs: [], tracks: [], count: 0};
+    const meta = {title: String(r.title), artist: String(r.artist || ''), album: al, ext: String(r.ext || 'mp3').replace(/\W/g, '').toUpperCase()};
+    const t = {remote: true, rid: r.id, path: `remote:${base}/${r.id}`, name: meta.title, dir, murl: url, dur: r.duration || null, info: meta, meta: Promise.resolve(meta),
+      getFile: async () => ({size: 0, slice: () => ({arrayBuffer: async () => new ArrayBuffer(0)})})};
+    dir.tracks.push(t); dir.count++;
+    return t;
+  });
+  const byId = new Map(tracks.map(t => [t.rid, t]));
+  const groups = [...data.playlists.map(p => ({name: String(p.name), list: p.ids.map(i => byId.get(i)).filter(Boolean)})),
+    ...Object.values(dirs).map(d => ({name: d.name, list: d.tracks}))].filter(g => g.list.length);
+  netRemote = {name: String(info.name), tracks, groups};
+}
+
+async function netDownload(list){
+  let done = 0, failed = 0;
+  for (const t of list){
+    netErr = `Downloading ${done + failed + 1} of ${list.length}…`; netStatus();
+    try{await window.native.shareDownload(t.murl, `${t.info.artist || 'Unknown'} - ${t.name}`.slice(0, 80) + '.' + t.info.ext.toLowerCase()); done++}
+    catch(e){console.warn('Download failed', e); failed++}
+  }
+  netErr = `${done} saved to Music/Simple${failed ? `, ${failed} failed` : ''}. Add that folder to see them in your library.`; netStatus();
+}
+const netStatus = () => {const el = $('#netMsg'); if (el) el.textContent = netErr};
+
+async function netChosen(){
+  const all = lib ? lib.all : [], queued = new Set(queue.map(e => e.track).filter(t => t && !t.remote));
+  const inDir = t => [...netSel.dirs].some(p => t.path.startsWith(p + '/'));
+  const list = netSel.all ? all : all.filter(t => netSel.tracks.has(t.path) || inDir(t) || (netSel.fav && favs.has(tkey(t))) || (netSel.queue && queued.has(t)));
+  const srcFile = t => {const s = sources.find(x => t.path.startsWith(x.name + '/')); return s && s.path ? s.path + '/' + t.path.slice(s.name.length + 1) : null};
+  const tracks = [], favPaths = [], queuePaths = [];
+  for (const t of list){
+    const path = srcFile(t); if (!path) continue;
+    const m = await getMeta(t);
+    tracks.push({path, title: m.title || t.name, artist: m.artist || '', album: m.album || album(t.dir), duration: t.dur || 0});
+    if (favs.has(tkey(t))) favPaths.push(path);
+    if (queued.has(t)) queuePaths.push(path);
+  }
+  const playlists = [];
+  if (netSel.all || netSel.fav) playlists.push({name: 'Favorites', paths: favPaths});
+  if (netSel.all || netSel.queue) playlists.push({name: 'Queue', paths: queuePaths});
+  return {tracks, playlists};
+}
+
+async function renderNet(m){
+  const status = window.native ? await window.native.shareStatus() : null;
+  if (view.kind !== 'net' || q) return;
+  const tab = (id, label) => `<button class="${netTab === id ? 'on' : ''}" data-net="tab" data-v="${id}">${label}</button>`;
+  let body = '';
+  if (netTab === 'share'){
+    if (!window.native) body = '<p class="meta">Sharing needs the desktop app.</p>';
+    else if (status) body = `<p>Connect to one of these:</p>${status.urls.map(u => `<h2 class="net-url">${esc(u)}</h2>`).join('')}<button class="btn" data-net="stop">Stop sharing</button>`;
+    else {
+      const check = (kind, value, label, on) => `<label class="net-check"><input type="checkbox" data-kind="${kind}" value="${esc(value)}" ${on ? 'checked' : ''}> <span dir="auto">${esc(label)}</span></label>`;
+      const find = netQ.toLowerCase();
+      const dirs = lib ? Object.values(lib.nodes).filter(n => n !== lib.root && n.path.toLowerCase().includes(find)) : [];
+      const songs = find && lib ? lib.all.filter(t => t.name.toLowerCase().includes(find)).slice(0, 200) : [];
+      body = `<p><input type="password" id="netShare" placeholder="Password (empty = open to everyone)" value="${esc(netSaved('share'))}"></p>
+      ${check('all', '', 'Whole library', netSel.all)}${netSel.all ? '' : check('fav', '', 'Favorites', netSel.fav) + check('queue', '', 'Current queue', netSel.queue)
+        + `<p><input type="search" id="netFind" placeholder="Find folders, albums, songs (Enter)" value="${esc(netQ)}"></p>`
+        + dirs.map(n => check('dirs', n.path, n.path, netSel.dirs.has(n.path))).join('') + songs.map(t => check('tracks', t.path, t.name, netSel.tracks.has(t.path))).join('')}
+      <p><button class="btn" data-net="start" ${lib && !netBusy ? '' : 'disabled'}>${netBusy ? 'Preparing…' : 'Start sharing'}</button></p>`;
+    }
+  } else if (!netRemote){
+    body = `<form id="netForm"><p><input id="netHost" placeholder="Host address (LAN or Tailscale)" value="${esc(netSaved('host'))}"></p>
+      <p><input type="password" id="netPass" placeholder="Password, if the host set one" value="${esc(netSaved('pass'))}"></p>
+      <button class="btn" ${netBusy ? 'disabled' : ''}>${netBusy ? 'Connecting…' : 'Connect'}</button></form>`;
+  } else {
+    const group = netOpen === null ? null : netRemote.groups[netOpen], find = netQ.toLowerCase();
+    const list = (group ? group.list : netRemote.tracks).filter(t => (t.name + ' ' + t.info.artist + ' ' + t.info.album).toLowerCase().includes(find));
+    netRemote.shown = list;
+    body = `<p class="acts">${group ? '<button class="btn sec sm" data-net="back">Back</button>' : ''}${window.native ? '<button class="btn sm" data-net="dlall">Download these</button>' : ''}<button class="btn sec sm" data-net="off">Disconnect</button></p>
+      <h2 dir="auto">${esc(group ? group.name : netRemote.name)}</h2><p><input type="search" id="netFind" placeholder="Search this host (Enter)" value="${esc(netQ)}"></p>
+      ${group || find ? '' : netRemote.groups.map((g, i) => `<div class="net-row" data-net="group" data-v="${i}"><span dir="auto">${esc(g.name)}</span><small>${g.list.length} tracks</small></div>`).join('')}
+      ${list.map((t, i) => `<div class="net-row" data-net="play" data-v="${i}"><span dir="auto">${esc(t.name)}</span><small dir="auto">${esc(t.info.artist)}</small>${window.native ? `<button class="btn sec sm" data-net="dl" data-v="${i}">Download</button>` : ''}</div>`).join('')}`;
+  }
+  m.innerHTML = `<div class="inner net"><h1>Network</h1><div class="seg">${tab('connected', 'Connected')}${tab('share', status ? 'Sharing (on)' : 'Share')}</div><p class="meta" id="netMsg" role="status">${esc(netErr)}</p>${body}</div>`;
+  const find = $('#netFind'); if (find) find.onchange = () => {netQ = find.value; render()};
+  const form = $('#netForm');
+  if (form) form.onsubmit = async e => {
+    e.preventDefault();
+    const host = $('#netHost').value, pass = $('#netPass').value;
+    netBusy = true; netErr = ''; render();
+    try{await netConnect(host, pass); localStorage.setItem('simple.net.host', host); localStorage.setItem('simple.net.pass', pass)}
+    catch(err){netErr = 'Could not connect: ' + err.message}
+    netBusy = false; netQ = ''; netOpen = null; render();
+  };
+  m.querySelectorAll('input[data-kind]').forEach(c => c.onchange = () => {
+    const k = c.dataset.kind;
+    if (netSel[k] instanceof Set) netSel[k][c.checked ? 'add' : 'delete'](c.value); else {netSel[k] = c.checked; if (k === 'all') render()}
+  });
+  m.querySelector('.net').onclick = async e => {
+    const el = e.target.closest('[data-net]'); if (!el) return;
+    const act = el.dataset.net, v = el.dataset.v;
+    if (act === 'tab'){netTab = v; netQ = ''; netErr = ''}
+    else if (act === 'back') netOpen = null;
+    else if (act === 'group'){netOpen = +v; netQ = ''}
+    else if (act === 'off'){netRemote = null; netOpen = null; netErr = ''}
+    else if (act === 'play') return play(netRemote.shown[+v], netRemote.shown);
+    else if (act === 'dl') return netDownload([netRemote.shown[+v]]);
+    else if (act === 'dlall') return netDownload([...netRemote.shown]);
+    else if (act === 'stop') await window.native.shareStop();
+    else if (act === 'start'){
+      const password = $('#netShare').value;
+      localStorage.setItem('simple.net.share', password);
+      netBusy = true; netErr = ''; render();
+      try{
+        const chosen = await netChosen();
+        if (!chosen.tracks.length) throw new Error('Nothing selected');
+        await window.native.shareStart({...chosen, password});
+      }catch(err){netErr = 'Could not share: ' + (err.message || err)}
+      netBusy = false;
+    }
+    render();
+  };
+}
+$('#netBtn').onclick = () => nav({kind: 'net'});
+// a connected host's track is already a URL
+const localUrl = Host.url;
+Host.url = async t => t.remote ? t.murl : localUrl.call(Host, t);

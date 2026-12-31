@@ -15,5 +15,9 @@ contextBridge.exposeInMainWorld('native', {
   setHwAccel: on => ipcRenderer.invoke('setHwAccel', on),
   zoom: d => ipcRenderer.invoke('zoom', d),
   onZoom: cb => ipcRenderer.on('zoomed', (_e, z) => cb(z)),
+  shareStart: cfg => ipcRenderer.invoke('shareStart', cfg),
+  shareStop: () => ipcRenderer.invoke('shareStop'),
+  shareStatus: () => ipcRenderer.invoke('shareStatus'),
+  shareDownload: (url, name) => ipcRenderer.invoke('shareDownload', url, name),
   relaunch: () => ipcRenderer.invoke('relaunch')
 });

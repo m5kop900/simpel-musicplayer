@@ -3,11 +3,12 @@ function render(){renderSide(); renderMain(); if (lib) paintCovers()}
 
 function renderSide(){
   $('#home').classList.toggle('on', view.kind === 'home' && !q); $('#setBtn').classList.toggle('on', view.kind === 'settings' && !q); $('#lyrBtn').classList.toggle('on', view.kind === 'lyrics' && !q);
+  $('#plBtn').classList.toggle('on', (view.kind === 'playlists' || view.kind === 'playlist') && !q);
   $('#netBtn').classList.toggle('on', view.kind === 'net' && !q);
   $('#queueBtn').classList.toggle('on', view.kind === 'queue' && !q);
   if (typeof syncQueueBadge === 'function'){syncQueueBadge(); setQueueBadgeTitle()}
   const item = (n, d) => `<button data-go="${esc(n.path)}" class="${view.kind === 'folder' && view.path === n.path && !q ? 'on' : ''}" title="${esc(album(n))}" style="--d:${d}">${cov(n, 'xs')}<span>${esc(album(n))}</span></button>` + n.dirs.map(c => item(c, d + 1)).join('');
-  $('#tree').innerHTML = `<button data-playlists title="Playlists" class="${(view.kind === 'playlists' || view.kind === 'playlist') && !q ? 'on' : ''}"><div class="cov xs">≡</div><span>Playlists</span></button><button data-fav-view title="Favorites" class="${view.kind === 'fav' && !q ? 'on' : ''}"><div class="cov xs fv">${HEART}</div><span>Favorites</span></button>` + (lib ? lib.root.dirs.map(d => item(d, 0)).join('') : '');
+  $('#tree').innerHTML = `<button data-fav-view title="Favorites" class="${view.kind === 'fav' && !q ? 'on' : ''}"><div class="cov xs fv">${HEART}</div><span>Favorites</span></button>` + (lib ? lib.root.dirs.map(d => item(d, 0)).join('') : '');
 }
 
 const cov = (n, size) => `<div class="cov ${size}" data-cov="${esc(akey(n))}" data-node="${esc(n.path)}">${esc((album(n)[0] || '').toUpperCase())}</div>`;

@@ -6,3 +6,15 @@
 .net-url{user-select:all}
 .pl-pick{display:flex;flex-direction:column;gap:8px;max-height:50vh;overflow:auto;margin-bottom:12px}
 .pl-dialog input{font:inherit;color:var(--ink);background:var(--bg-soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:0 8px 12px 0}
+.pl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:24px 20px}
+.pl-grid .ci{text-align:start;align-self:start}
+.cov.pl-new{border-style:dashed;font:300 48px var(--sans)}
+.cov.pl-cover.mos{display:grid}
+.pl-head{flex-wrap:wrap}.pl-head>div:last-child{min-width:0;flex:1}
+.pl-empty{text-align:center;color:var(--ink-3);padding:48px 16px;border:1px dashed var(--line);border-radius:8px}
+.pl-dialog{width:min(440px,92vw)}
+.pl-dialog input[type=search]{box-sizing:border-box;width:100%;margin:0 0 8px}
+.pl-song{display:flex;gap:12px;align-items:center;text-align:start;padding:8px;border-bottom:1px solid var(--line)}
+.pl-song span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl-song.on{background:var(--bg-soft)}
+.pl-top{margin:0}.pl-top button:hover{color:var(--ink);text-decoration:underline}

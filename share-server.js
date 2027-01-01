@@ -9,7 +9,7 @@ const hash = s => crypto.createHash('sha256').update(s).digest();
 
 function createServer({ tracks, playlists = [], password = '', name = os.hostname() }) {
   const files = tracks.filter(t => AUDIO.test(t.path));
-  const library = JSON.stringify({ tracks: files.map((t, i) => ({ id: String(i), title: t.title, artist: t.artist || '', album: t.album || '', duration: t.duration || 0, ext: path.extname(t.path).slice(1).toLowerCase() })),
+  const library = JSON.stringify({ tracks: files.map((t, i) => ({ id: String(i), title: t.title, artist: t.artist || '', album: t.album || '', folder: t.folder || '', duration: t.duration || 0, ext: path.extname(t.path).slice(1).toLowerCase() })),
     playlists: playlists.map(p => ({ name: p.name, ids: p.paths.map(x => files.findIndex(t => t.path === x)).filter(i => i >= 0).map(String) })) });
   return http.createServer((req, res) => {
     let url;

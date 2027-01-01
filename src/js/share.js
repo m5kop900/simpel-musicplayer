@@ -1,5 +1,5 @@
 /* ============ 6. NETWORK SHARING: host this library, or connect to another device ============ */
-let netKind = 'albums', netTab = 'connected', netRemote = null, netOpen = null, netQ = '', netBusy = false, netErr = '';
+let netDir = '', netKind = 'albums', netTab = 'connected', netRemote = null, netOpen = null, netQ = '', netBusy = false, netErr = '';
 const netSel = {all: true, fav: false, queue: false, dirs: new Set(), tracks: new Set(), lists: new Set()};
 const netSaved = k => localStorage.getItem('simple.net.' + k) || '';
 // which kinds of things the picker lists; ticks are kept while a kind is hidden
@@ -23,7 +23,7 @@ async function netConnect(address, password){
     const url = `${base}/api/track/${encodeURIComponent(r.id)}${key}`, al = String(r.album || info.name);
     const dir = dirs[al] ||= {name: al, path: 'remote:' + base + '/' + al, dirs: [], tracks: [], count: 0};
     const meta = {title: String(r.title), artist: String(r.artist || ''), album: al, ext: String(r.ext || 'mp3').replace(/\W/g, '').toUpperCase()};
-    const t = {remote: true, rid: r.id, path: `remote:${base}/${r.id}`, name: meta.title, dir, murl: url, dur: r.duration || null, info: meta, meta: Promise.resolve(meta),
+    const t = {remote: true, rid: r.id, folder: String(r.folder || '').replace(/^\/+|\/+$/g, ''), path: `remote:${base}/${r.id}`, name: meta.title, dir, murl: url, dur: r.duration || null, info: meta, meta: Promise.resolve(meta),
       getFile: async () => ({size: 0, slice: () => ({arrayBuffer: async () => new ArrayBuffer(0)})})};
     dir.tracks.push(t); dir.count++;
     return t;
@@ -31,7 +31,7 @@ async function netConnect(address, password){
   const byId = new Map(tracks.map(t => [t.rid, t]));
   const groups = [...data.playlists.map(p => ({kind: 'playlists', name: String(p.name), list: p.ids.map(i => byId.get(i)).filter(Boolean)})),
     ...Object.values(dirs).map(d => ({kind: 'albums', name: d.name, list: d.tracks}))].filter(g => g.list.length);
-  netRemote = {name: String(info.name), tracks, groups};
+  netDir = ''; netRemote = {name: String(info.name), tracks, groups};
 }
 
 let netJob = null;
@@ -70,7 +70,7 @@ async function netChosen(){
   for (const t of list){
     const path = srcFile(t); if (!path) continue;
     const m = await getMeta(t);
-    tracks.push({path, title: m.title || t.name, artist: m.artist || '', album: m.album || album(t.dir), duration: t.dur || 0});
+    tracks.push({path, title: m.title || t.name, artist: m.artist || '', album: m.album || album(t.dir), folder: t.dir.path, duration: t.dur || 0});
     if (favs.has(tkey(t))) favPaths.push(path);
     if (queued.has(t)) queuePaths.push(path);
   }
@@ -109,18 +109,28 @@ async function renderNet(m){
       <button class="btn" ${netBusy ? 'disabled' : ''}>${netBusy ? 'Connecting…' : 'Connect'}</button></form>`;
   } else {
     const group = netOpen === null ? null : netRemote.groups[netOpen], find = netQ.toLowerCase();
-    const list = (group ? group.list : netRemote.tracks).filter(t => (t.name + ' ' + t.info.artist + ' ' + t.info.album).toLowerCase().includes(find));
-    const listing = !group && !find && netKind !== 'songs', title = group ? group.name : netRemote.name;
-    netRemote.shown = list;
+    const browsing = !group && netKind === 'folders', prefix = netDir ? netDir + '/' : '';
+    const within = d => t => t.folder === d || t.folder.startsWith(d + '/');
+    const below = browsing && netDir ? netRemote.tracks.filter(within(netDir)) : netRemote.tracks;
+    const subs = browsing && !find ? [...new Set(below.filter(t => t.folder && t.folder !== netDir).map(t => prefix + t.folder.slice(prefix.length).split('/')[0]))].sort() : [];
+    const source = group ? group.list : browsing && !find ? below.filter(t => t.folder === netDir) : below;
+    const list = source.filter(t => (t.name + ' ' + t.info.artist + ' ' + t.info.album).toLowerCase().includes(find));
+    const listing = !group && !find && (netKind === 'albums' || netKind === 'playlists'), title = group ? group.name : browsing && netDir ? netDir.split('/').pop() : netRemote.name;
+    // the header buttons act on a whole folder, subfolders included
+    const all = browsing && !find ? below : list;
+    netRemote.shown = list; 
     const letter = name => esc((name[0] || '').toUpperCase());
     const cards = netRemote.groups.map((g, i) => g.kind !== netKind ? '' : `<button class="ci" data-net="group" data-v="${i}"><div class="cov fill">${letter(g.name)}</div><b dir="auto">${esc(g.name)}</b><span>${g.list.length} tracks</span></button>`).join('');
     const rows = list.slice(0, 500).map((t, i) => `<div class="net-row net-song" data-net="play" data-v="${i}"><div class="cov sm">${letter(t.info.album)}</div><span dir="auto">${esc(t.name)}<small>${esc(t.info.artist || 'Unknown artist')}</small></span><small class="net-al" dir="auto">${esc(t.info.album)}</small><small class="net-d">${t.dur ? fmt(t.dur) : ''}</small>${window.native ? `<button class="btn sec sm" data-net="dl" data-v="${i}" title="Download" aria-label="Download ${esc(t.name)}">↓</button>` : ''}</div>`).join('');
-    const off = list.length ? '' : 'disabled';
-    body = `<div class="head pl-head net-head"><div class="cov lg">${letter(title)}</div><div><p class="meta pl-top">${group ? '<button data-net="back">← ' + esc(netRemote.name) + '</button>' : 'Connected · <button data-net="off">Disconnect</button>'}</p>
-      <h1 dir="auto">${esc(title)}</h1><p class="meta" style="margin:0">${list.length} tracks</p><div class="acts"><button class="btn sm" data-net="playall" ${off}>▶ Play</button><button class="btn sec sm" data-net="shuffle" ${off}>Shuffle</button><button class="btn sec sm" data-net="enqueue" ${off}>Add to queue</button>${window.native ? `<button class="btn sec sm" data-net="dlall" ${off}>Download</button>` : ''}</div></div></div>
-      <div class="net-bar">${group ? '' : `<div class="seg">${['albums', 'playlists', 'songs'].map(k => `<button class="${netKind === k ? 'on' : ''}" data-net="kind" data-v="${k}">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div>`}
+    netRemote.all = all;
+    const folderCards = subs.map(f => `<button class="ci" data-net="dir" data-v="${esc(f)}"><div class="cov fill">${letter(f.split('/').pop())}</div><b dir="auto">${esc(f.split('/').pop())}</b><span>${below.filter(within(f)).length} tracks</span></button>`).join('');
+    const off = all.length ? '' : 'disabled';
+    body = `<div class="head pl-head net-head"><div class="cov lg">${letter(title)}</div><div><p class="meta pl-top">${group || (browsing && netDir) ? '<button data-net="back">← Back</button>' : 'Connected · <button data-net="off">Disconnect</button>'}</p>
+      <h1 dir="auto">${esc(title)}</h1><p class="meta" style="margin:0">${all.length} tracks</p><div class="acts"><button class="btn sm" data-net="playall" ${off}>▶ Play</button><button class="btn sec sm" data-net="shuffle" ${off}>Shuffle</button><button class="btn sec sm" data-net="enqueue" ${off}>Add to queue</button>${window.native ? `<button class="btn sec sm" data-net="dlall" ${off}>Download</button>` : ''}</div></div></div>
+      <div class="net-bar">${group ? '' : `<div class="seg">${['albums', 'folders', 'playlists', 'songs'].map(k => `<button class="${netKind === k ? 'on' : ''}" data-net="kind" data-v="${k}">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div>`}
       <input type="search" id="netFind" placeholder="Search this host (Enter)" value="${esc(netQ)}"></div>
-      ${listing ? `<div class="pl-grid">${cards || '<p class="meta">Nothing here.</p>'}</div>` : rows || '<p class="meta">No songs found.</p>'}${!listing && list.length > 500 ? `<p class="meta">Showing 500 of ${list.length}. Search to find the rest.</p>` : ''}`;
+      ${folderCards ? `<div class="pl-grid net-folders">${folderCards}</div>` : ''}
+      ${listing ? `<div class="pl-grid">${cards || '<p class="meta">Nothing here.</p>'}</div>` : rows || (folderCards ? '' : '<p class="meta">No songs found.</p>')}${!listing && list.length > 500 ? `<p class="meta">Showing 500 of ${list.length}. Search to find the rest.</p>` : ''}`;
   }
   m.innerHTML = `<div class="inner net wide">${netTab === 'connected' && netRemote ? '' : '<h1>Network</h1>'}<div class="seg">${tab('connected', 'Connected')}${tab('share', status ? 'Sharing (on)' : 'Share')}</div><p class="meta" id="netMsg" role="status">${esc(netErr)}</p>${netJob ? '<p><button class="btn sec sm" data-net="cancel">Cancel download</button></p>' : ''}${body}</div>`;
   const find = $('#netFind'); if (find) find.onchange = () => {netQ = find.value; render()};
@@ -146,16 +156,17 @@ async function renderNet(m){
       const typed = $('#netShare').value; localStorage.setItem('simple.net.share', typed);
     }
     else if (act === 'cancel'){if (netJob) netJob.stop = true}
-    else if (act === 'back'){netOpen = null; netQ = ''}
-    else if (act === 'kind'){netKind = v; netQ = ''}
-    else if (act === 'playall') return play(netRemote.shown[0], [...netRemote.shown]);
-    else if (act === 'shuffle'){const list = [...netRemote.shown].sort(() => Math.random() - .5); return play(list[0], list)}
-    else if (act === 'enqueue') return queueAdd([...netRemote.shown], 'end');
+    else if (act === 'back'){if (netOpen !== null) netOpen = null; else netDir = netDir.split('/').slice(0, -1).join('/'); netQ = ''}
+    else if (act === 'dir'){netDir = v; netQ = ''}
+    else if (act === 'kind'){netKind = v; netDir = ''; netQ = ''}
+    else if (act === 'playall') return play(netRemote.all[0], [...netRemote.all]);
+    else if (act === 'shuffle'){const list = [...netRemote.all].sort(() => Math.random() - .5); return play(list[0], list)}
+    else if (act === 'enqueue') return queueAdd([...netRemote.all], 'end');
     else if (act === 'group'){netOpen = +v; netQ = ''}
     else if (act === 'off'){netRemote = null; netOpen = null; netErr = ''}
     else if (act === 'play') return play(netRemote.shown[+v], netRemote.shown);
     else if (act === 'dl') return netDownload([netRemote.shown[+v]]);
-    else if (act === 'dlall') return netDownload([...netRemote.shown]);
+    else if (act === 'dlall') return netDownload([...netRemote.all]);
     else if (act === 'stop') await window.native.shareStop();
     else if (act === 'start'){
       const password = $('#netShare').value;

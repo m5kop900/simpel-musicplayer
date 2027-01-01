@@ -117,7 +117,7 @@ fn start(cfg: &Value) -> Result<Value, String> {
         let path = text(t, "path");
         if mime(&path).is_none() { continue }
         let ext = Path::new(&path).extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
-        tracks.push(json!({"id": files.len().to_string(), "title": t["title"], "artist": t["artist"], "album": t["album"], "duration": t["duration"], "ext": ext}));
+        tracks.push(json!({"id": files.len().to_string(), "title": t["title"], "artist": t["artist"], "album": t["album"], "folder": t["folder"], "duration": t["duration"], "ext": ext}));
         files.push(path);
     }
     let playlists: Vec<Value> = cfg["playlists"].as_array().into_iter().flatten().map(|p| {

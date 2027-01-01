@@ -31,3 +31,5 @@
 .net-head .cov.lg{width:112px;height:112px;font-size:44px}
 .net-head h1{margin:0}
 .net-al{flex:0 0 28%}.net-d{width:40px;text-align:end}
+.net-folders{margin-bottom:24px}
+.net .net-bar input{width:auto;flex:1;min-width:160px;max-width:420px}

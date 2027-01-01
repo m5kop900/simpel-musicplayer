@@ -55,7 +55,6 @@ function stepHist(d){
 }
 $('#home').onclick = () => nav({kind: 'home'});
 $('#queueBtn').onclick = () => nav({kind: 'queue'});
-$('#eqBtn').onclick = () => nav({kind: 'equalizer'});
 $('#lyrBtn').onclick = () => view.kind === 'lyrics' && !q && hi > 0 ? stepHist(-1) : nav({kind: 'lyrics'});
 $('#back').onclick = () => stepHist(-1);
 $('#fwd').onclick = () => stepHist(1);

@@ -2,6 +2,8 @@
 let netTab = 'connected', netRemote = null, netOpen = null, netQ = '', netBusy = false, netErr = '';
 const netSel = {all: true, fav: false, queue: false, dirs: new Set(), tracks: new Set()};
 const netSaved = k => localStorage.getItem('simple.net.' + k) || '';
+// which kinds of things the picker lists; ticks are kept while a kind is hidden
+const netShow = new Set((netSaved('show') || 'Playlists,Folders').split(','));
 
 async function netConnect(address, password){
   let base = address.trim().replace(/^http:\/\//, '').replace(/\/+$/, '');
@@ -88,12 +90,14 @@ async function renderNet(m){
     else {
       const check = (kind, value, label, on) => `<label class="net-check"><input type="checkbox" data-kind="${kind}" value="${esc(value)}" ${on ? 'checked' : ''}> <span dir="auto">${esc(label)}</span></label>`;
       const find = netQ.toLowerCase();
-      const dirs = lib ? Object.values(lib.nodes).filter(n => n !== lib.root && n.path.toLowerCase().includes(find)) : [];
-      const songs = find && lib ? lib.all.filter(t => t.name.toLowerCase().includes(find)).slice(0, 200) : [];
+      const dirs = netShow.has('Folders') && lib ? Object.values(lib.nodes).filter(n => n !== lib.root && n.path.toLowerCase().includes(find)) : [];
+      const songs = netShow.has('Songs') && lib ? lib.all.filter(t => t.name.toLowerCase().includes(find)).slice(0, 200) : [];
+      const chips = ['Playlists', 'Folders', 'Songs'].map(k => `<button class="${netShow.has(k) ? 'on' : ''}" aria-pressed="${netShow.has(k)}" data-net="show" data-v="${k}">${k}</button>`).join('');
       body = `<p><input type="password" id="netShare" placeholder="Password (empty = open to everyone)" value="${esc(netSaved('share'))}"></p>
-      ${check('all', '', 'Whole library', netSel.all)}${netSel.all ? '' : check('fav', '', 'Favorites', netSel.fav) + check('queue', '', 'Current queue', netSel.queue)
-        + `<p><input type="search" id="netFind" placeholder="Find folders, albums, songs (Enter)" value="${esc(netQ)}"></p>`
-        + dirs.map(n => check('dirs', n.path, n.path, netSel.dirs.has(n.path))).join('') + songs.map(t => check('tracks', t.path, t.name, netSel.tracks.has(t.path))).join('')}
+      ${check('all', '', 'Whole library', netSel.all)}${netSel.all ? '' : `<div class="seg">${chips}</div><p><input type="search" id="netFind" placeholder="Find by name (Enter)" value="${esc(netQ)}"></p>`
+        + (netShow.has('Playlists') ? check('fav', '', 'Favorites', netSel.fav) + check('queue', '', 'Current queue', netSel.queue) : '')
+        + dirs.map(n => check('dirs', n.path, n.path, netSel.dirs.has(n.path))).join('') + songs.map(t => check('tracks', t.path, t.name, netSel.tracks.has(t.path))).join('')
+        + (netShow.has('Songs') && lib && lib.all.length > 200 ? '<p class="meta">Up to 200 songs are listed. Search to find others.</p>' : '')}
       <p><button class="btn" data-net="start" ${lib && !netBusy ? '' : 'disabled'}>${netBusy ? 'Preparing…' : 'Start sharing'}</button></p>`;
     }
   } else if (!netRemote){
@@ -128,6 +132,10 @@ async function renderNet(m){
     const el = e.target.closest('[data-net]'); if (!el) return;
     const act = el.dataset.net, v = el.dataset.v;
     if (act === 'tab'){netTab = v; netQ = ''; netErr = ''}
+    else if (act === 'show'){
+      netShow[netShow.has(v) ? 'delete' : 'add'](v); localStorage.setItem('simple.net.show', [...netShow].join(',') || 'none');
+      const typed = $('#netShare').value; localStorage.setItem('simple.net.share', typed);
+    }
     else if (act === 'cancel'){if (netJob) netJob.stop = true}
     else if (act === 'back') netOpen = null;
     else if (act === 'group'){netOpen = +v; netQ = ''}

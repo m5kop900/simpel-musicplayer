@@ -19,5 +19,6 @@ contextBridge.exposeInMainWorld('native', {
   shareStop: () => ipcRenderer.invoke('shareStop'),
   shareStatus: () => ipcRenderer.invoke('shareStatus'),
   shareDownload: (url, name) => ipcRenderer.invoke('shareDownload', url, name),
+  saveSettings: (name, text) => ipcRenderer.invoke('saveSettings', name, text),
   relaunch: () => ipcRenderer.invoke('relaunch')
 });

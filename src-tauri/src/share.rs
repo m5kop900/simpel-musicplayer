@@ -175,6 +175,19 @@ fn fetch(url: &str, name: &str, dir: PathBuf) -> Result<String, String> {
     Ok(file.to_string_lossy().into_owned())
 }
 
+/// writes a settings export into Downloads, without overwriting an earlier one
+#[tauri::command]
+pub fn save_settings(name: String, text: String) -> Result<String, String> {
+    let stem = name.strip_suffix(".json").filter(|s| s.starts_with("simple-settings-") && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')).ok_or("Bad file name")?;
+    let dir = dirs::download_dir().ok_or("No Downloads folder")?;
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let mut file = dir.join(&name);
+    let mut n = 2;
+    while file.exists() { file = dir.join(format!("{stem} ({n}).json")); n += 1 }
+    fs::write(&file, text).map_err(|e| e.to_string())?;
+    Ok(file.to_string_lossy().into_owned())
+}
+
 #[tauri::command]
 pub fn share_start(cfg: Value) -> Result<Value, String> { start(&cfg) }
 #[tauri::command]

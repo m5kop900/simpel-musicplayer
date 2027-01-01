@@ -67,7 +67,18 @@ function register(ipcMain, app) {
     s.listen(PORT, '0.0.0.0', () => { server = s; resolve(status()) });
   }));
   ipcMain.handle('shareStop', stop);
+  ipcMain.handle('saveSettings', (_e, name, text) => saveSettings(app.getPath('downloads'), name, text));
   ipcMain.handle('shareStatus', status);
   ipcMain.handle('shareDownload', (_e, url, name) => download(url, name, path.join(app.getPath('music'), 'Simple')));
 }
-module.exports = { createServer, download, register };
+// into Downloads, without overwriting an earlier export
+function saveSettings(dir, name, text) {
+  const clean = path.basename(name);
+  if (!/^simple-settings-[\d-]+\.json$/.test(clean)) throw new Error('Bad file name');
+  fs.mkdirSync(dir, { recursive: true });
+  let file = path.join(dir, clean), n = 2;
+  while (fs.existsSync(file)) file = path.join(dir, clean.replace('.json', ` (${n++}).json`));
+  fs.writeFileSync(file, text);
+  return file;
+}
+module.exports = { createServer, download, register, saveSettings };

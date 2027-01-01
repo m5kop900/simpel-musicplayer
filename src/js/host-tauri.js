@@ -27,6 +27,7 @@
     shareStop: () => invoke('share_stop'),
     shareStatus: () => invoke('share_status'),
     shareDownload: (url, name) => invoke('share_download', { url, name }),
+    saveSettings: (name, text) => invoke('save_settings', { name, text }),
     relaunch: () => invoke('relaunch')
   };
   window.native = N;

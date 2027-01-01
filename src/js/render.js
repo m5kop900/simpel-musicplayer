@@ -83,6 +83,7 @@ function renderSettings(m){
   inner.appendChild(eq);
   renderEqualizer(eq);
   eq.firstElementChild?.classList.remove('inner'); // already inside the page's column
+  inner.appendChild(backupSection());
   renderDeviceSettings(inner);
 }
 

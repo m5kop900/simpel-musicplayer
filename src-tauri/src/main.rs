@@ -355,7 +355,8 @@ fn main() {
             share::share_start,
             share::share_stop,
             share::share_status,
-            share::share_download
+            share::share_download,
+            share::save_settings
         ])
         .setup(|app| {
             if let Some(win) = app.get_webview_window("main") {

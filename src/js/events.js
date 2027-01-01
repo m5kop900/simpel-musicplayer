@@ -12,6 +12,7 @@ function askForAlbumName(initial){
     const cancelKey = e => {e.preventDefault(); finish(null)};
     const closed = () => {
       form.removeEventListener('submit', submit); cancel.removeEventListener('click', cancelClick);
+      extra.forEach(([b, f]) => b?.removeEventListener('click', f));
       dialog.removeEventListener('cancel', cancelKey); resolve(result);
     };
     form.addEventListener('submit', submit); cancel.addEventListener('click', cancelClick);
@@ -35,6 +36,9 @@ function askQueueAction(t){
       cancel.removeEventListener('click', doCancel); add.removeEventListener('click', doAdd); next.removeEventListener('click', doNext);
       dialog.removeEventListener('cancel', cancelKey); resolve(result);
     };
+    const extra = [['#qdList', 'list'], ['#qdUnlist', 'unlist']].map(([id, value]) => [$(id), () => finish(value)]);
+    if (extra[1][0]) extra[1][0].hidden = view.kind !== 'playlist';
+    extra.forEach(([b, f]) => b?.addEventListener('click', f));
     cancel.addEventListener('click', doCancel); add.addEventListener('click', doAdd); next.addEventListener('click', doNext);
     dialog.addEventListener('cancel', cancelKey);
     dialog.addEventListener('close', closed, {once: true});
@@ -150,6 +154,11 @@ document.addEventListener('click', async e => {
     askQueueAction(t).then(action => {
       if (action === 'next') queueAdd([t], 'next');
       else if (action === 'add') queueAdd([t], 'end');
+      else if (action === 'list') addToPlaylist([t]);
+      else if (action === 'unlist'){
+        const p = playlists.find(x => x.name === view.path);
+        if (p){p.paths = p.paths.filter(x => x !== t.path); savePlaylists(); render()}
+      }
     });
     return;
   }

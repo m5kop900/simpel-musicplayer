@@ -1,6 +1,6 @@
 /* ============ 6. NETWORK SHARING: host this library, or connect to another device ============ */
 let netTab = 'connected', netRemote = null, netOpen = null, netQ = '', netBusy = false, netErr = '';
-const netSel = {all: true, fav: false, queue: false, dirs: new Set(), tracks: new Set()};
+const netSel = {all: true, fav: false, queue: false, dirs: new Set(), tracks: new Set(), lists: new Set()};
 const netSaved = k => localStorage.getItem('simple.net.' + k) || '';
 // which kinds of things the picker lists; ticks are kept while a kind is hidden
 const netShow = new Set((netSaved('show') || 'Playlists,Folders').split(','));
@@ -63,7 +63,8 @@ const netStatus = () => {const el = $('#netMsg'); if (el) el.textContent = netEr
 async function netChosen(){
   const all = lib ? lib.all : [], queued = new Set(queue.map(e => e.track).filter(t => t && !t.remote));
   const inDir = t => [...netSel.dirs].some(p => t.path.startsWith(p + '/'));
-  const list = netSel.all ? all : all.filter(t => netSel.tracks.has(t.path) || inDir(t) || (netSel.fav && favs.has(tkey(t))) || (netSel.queue && queued.has(t)));
+  const listed = new Set(playlists.filter(p => netSel.lists.has(p.name)).flatMap(p => p.paths));
+  const list = netSel.all ? all : all.filter(t => listed.has(t.path) || netSel.tracks.has(t.path) || inDir(t) || (netSel.fav && favs.has(tkey(t))) || (netSel.queue && queued.has(t)));
   const srcFile = t => {const s = sources.find(x => t.path.startsWith(x.name + '/')); return s && s.path ? s.path + '/' + t.path.slice(s.name.length + 1) : null};
   const tracks = [], favPaths = [], queuePaths = [];
   for (const t of list){
@@ -73,10 +74,11 @@ async function netChosen(){
     if (favs.has(tkey(t))) favPaths.push(path);
     if (queued.has(t)) queuePaths.push(path);
   }
-  const playlists = [];
-  if (netSel.all || netSel.fav) playlists.push({name: 'Favorites', paths: favPaths});
-  if (netSel.all || netSel.queue) playlists.push({name: 'Queue', paths: queuePaths});
-  return {tracks, playlists};
+  const shared = playlists.filter(p => netSel.all || netSel.lists.has(p.name))
+    .map(p => ({name: p.name, paths: playlistTracks(p).map(srcFile).filter(Boolean)}));
+  if (netSel.all || netSel.fav) shared.push({name: 'Favorites', paths: favPaths});
+  if (netSel.all || netSel.queue) shared.push({name: 'Queue', paths: queuePaths});
+  return {tracks, playlists: shared};
 }
 
 async function renderNet(m){
@@ -95,7 +97,7 @@ async function renderNet(m){
       const chips = ['Playlists', 'Folders', 'Songs'].map(k => `<button class="${netShow.has(k) ? 'on' : ''}" aria-pressed="${netShow.has(k)}" data-net="show" data-v="${k}">${k}</button>`).join('');
       body = `<p><input type="password" id="netShare" placeholder="Password (empty = open to everyone)" value="${esc(netSaved('share'))}"></p>
       ${check('all', '', 'Whole library', netSel.all)}${netSel.all ? '' : `<div class="seg">${chips}</div><p><input type="search" id="netFind" placeholder="Find by name (Enter)" value="${esc(netQ)}"></p>`
-        + (netShow.has('Playlists') ? check('fav', '', 'Favorites', netSel.fav) + check('queue', '', 'Current queue', netSel.queue) : '')
+        + (netShow.has('Playlists') ? check('fav', '', 'Favorites', netSel.fav) + check('queue', '', 'Current queue', netSel.queue) + playlists.map(p => check('lists', p.name, p.name, netSel.lists.has(p.name))).join('') : '')
         + dirs.map(n => check('dirs', n.path, n.path, netSel.dirs.has(n.path))).join('') + songs.map(t => check('tracks', t.path, t.name, netSel.tracks.has(t.path))).join('')
         + (netShow.has('Songs') && lib && lib.all.length > 200 ? '<p class="meta">Up to 200 songs are listed. Search to find others.</p>' : '')}
       <p><button class="btn" data-net="start" ${lib && !netBusy ? '' : 'disabled'}>${netBusy ? 'Preparing…' : 'Start sharing'}</button></p>`;

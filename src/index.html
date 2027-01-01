@@ -65,10 +65,12 @@
   </form>
 </dialog>
 <dialog class="rename-dialog queue-dialog" id="queueDialog" aria-labelledby="queueDialogTitle">
-  <h2 id="queueDialogTitle">Queue track</h2>
+  <h2 id="queueDialogTitle">Track options</h2>
   <p class="meta q-dialog-track" id="queueDialogTrack"></p>
   <div class="rename-actions queue-actions">
     <button class="btn sec sm" id="qdCancel" type="button">Cancel</button>
+    <button class="btn sec sm" id="qdUnlist" type="button" hidden>Remove from playlist</button>
+    <button class="btn sec sm" id="qdList" type="button">Add to playlist</button>
     <button class="btn sec sm" id="qdAdd" type="button">Add to queue</button>
     <button class="btn sm" id="qdNext" type="button">Play next</button>
   </div>
@@ -98,6 +100,7 @@
 <script src="js/queue.js"></script>
 <script src="js/eq.js"></script>
 <script src="js/events.js"></script>
+<script src="js/playlists.js"></script>
 <script src="js/share.js"></script>
 <script src="js/layout.js"></script>
 <script src="js/main.js"></script>

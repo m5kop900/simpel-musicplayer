@@ -7,7 +7,7 @@ function renderSide(){
   $('#queueBtn').classList.toggle('on', view.kind === 'queue' && !q);
   if (typeof syncQueueBadge === 'function'){syncQueueBadge(); setQueueBadgeTitle()}
   const item = (n, d) => `<button data-go="${esc(n.path)}" class="${view.kind === 'folder' && view.path === n.path && !q ? 'on' : ''}" title="${esc(album(n))}" style="--d:${d}">${cov(n, 'xs')}<span>${esc(album(n))}</span></button>` + n.dirs.map(c => item(c, d + 1)).join('');
-  $('#tree').innerHTML = `<button data-fav-view title="Favorites" class="${view.kind === 'fav' && !q ? 'on' : ''}"><div class="cov xs fv">${HEART}</div><span>Favorites</span></button>` + (lib ? lib.root.dirs.map(d => item(d, 0)).join('') : '');
+  $('#tree').innerHTML = `<button data-playlists title="Playlists" class="${(view.kind === 'playlists' || view.kind === 'playlist') && !q ? 'on' : ''}"><div class="cov xs">≡</div><span>Playlists</span></button><button data-fav-view title="Favorites" class="${view.kind === 'fav' && !q ? 'on' : ''}"><div class="cov xs fv">${HEART}</div><span>Favorites</span></button>` + (lib ? lib.root.dirs.map(d => item(d, 0)).join('') : '');
 }
 
 const cov = (n, size) => `<div class="cov ${size}" data-cov="${esc(akey(n))}" data-node="${esc(n.path)}">${esc((album(n)[0] || '').toUpperCase())}</div>`;
@@ -100,6 +100,7 @@ function renderMain(){
   if (view.kind === 'queue') return renderQueue(m);
   if (view.kind === 'equalizer') return renderEqualizer(m);
   if (view.kind === 'net') return renderNet(m);
+  if (view.kind === 'playlists' || view.kind === 'playlist') return renderPlaylists(m);
   if (view.kind === 'home' || !lib) return renderHome(m);
   if (view.kind === 'fav') return renderList(m, 'Favorites', lib.all.filter(t => favs.has(tkey(t))), 'Tap the heart on any track to add it here.');
   const node = lib.nodes[view.path] || lib.root, parts = node.path ? node.path.split('/') : [];
@@ -109,7 +110,7 @@ function renderMain(){
   const allFolders = folderDescendants(node);
   const folderRow = d => `<div class="row f" data-go="${esc(d.path)}">${cov(d, 'sm')}<span class="t">${esc(album(d))}<small>${esc(d.path)}</small></span><span></span><span class="d">${d.count} tracks</span></div>`;
   m.innerHTML = `<div class="inner"><div class="crumbs">${chain.map(n => `<button data-go="${esc(n.path)}">${esc(album(n))}</button>`).join(' / ')}</div>
-  <div class="head">${cov(node, 'lg')}<div><h1>${esc(album(node))}</h1><p class="meta" style="margin:0">${node.tracks.length} tracks${node.dirs.length ? ' · ' + node.dirs.length + ' folders' : ''}</p><div class="acts">${node.tracks.length ? '<button class="btn sm" data-act="shuf">Shuffle</button>' : ''}${node.tracks.length ? '<button class="btn sec sm" data-act="qadd">Add to queue</button>' : ''}${node.tracks.length ? '<button class="btn sec sm" data-act="qnext">Play next</button>' : ''}${node.dirs.length ? `<button class="btn sec sm" data-act="shufall">Shuffle all (${node.count})</button>` : ''}<button class="btn sec sm" data-act="rename">Rename</button><button class="btn sec sm" data-act="cover">Change cover</button></div></div></div><section>${folderToolbar()}<div id="folderRows"></div></section><section id="trackSection"></section></div>`;
+  <div class="head">${cov(node, 'lg')}<div><h1>${esc(album(node))}</h1><p class="meta" style="margin:0">${node.tracks.length} tracks${node.dirs.length ? ' · ' + node.dirs.length + ' folders' : ''}</p><div class="acts">${node.tracks.length ? '<button class="btn sm" data-act="shuf">Shuffle</button>' : ''}${node.tracks.length ? '<button class="btn sec sm" data-act="qadd">Add to queue</button>' : ''}${node.tracks.length ? '<button class="btn sec sm" data-act="qnext">Play next</button>' : ''}${node.dirs.length ? `<button class="btn sec sm" data-act="shufall">Shuffle all (${node.count})</button>` : ''}<button class="btn sec sm" data-act="plist">Add to playlist</button><button class="btn sec sm" data-act="rename">Rename</button><button class="btn sec sm" data-act="cover">Change cover</button></div></div></div><section>${folderToolbar()}<div id="folderRows"></div></section><section id="trackSection"></section></div>`;
 
   // without a search: subfolders, then this folder's tracks.
   // with a search: matching folders first, then tracks inside those folders, then other tracks whose name matches.

@@ -18,3 +18,16 @@
 .pl-song span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pl-song.on{background:var(--bg-soft)}
 .pl-top{margin:0}.pl-top button:hover{color:var(--ink);text-decoration:underline}
+.net-card{display:flex;flex-direction:column;gap:12px;max-width:440px;margin:24px auto;padding:28px;border:1px solid var(--line);border-radius:12px}
+.net-card h2,.net-card p{margin:0}
+.net-card label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--ink-3)}
+.net .net-card input{width:100%;box-sizing:border-box}
+.net-bar{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-bottom:20px}
+.net-bar input{margin-inline-start:auto}
+.net-song span small{display:block;font-size:12px}
+.net-al{width:28%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:700px){.net-al{display:none}}
+.net .net-head{margin:20px 0;gap:20px}
+.net-head .cov.lg{width:112px;height:112px;font-size:44px}
+.net-head h1{margin:0}
+.net-al{flex:0 0 28%}.net-d{width:40px;text-align:end}

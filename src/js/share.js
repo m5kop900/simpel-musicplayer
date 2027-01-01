@@ -32,14 +32,29 @@ async function netConnect(address, password){
   netRemote = {name: String(info.name), tracks, groups};
 }
 
+let netJob = null;
+// a few at a time; files that are already there are skipped by the native side
 async function netDownload(list){
-  let done = 0, failed = 0;
-  for (const t of list){
-    netErr = `Downloading ${done + failed + 1} of ${list.length}…`; netStatus();
-    try{await window.native.shareDownload(t.murl, `${t.info.artist || 'Unknown'} - ${t.name}`.slice(0, 80) + '.' + t.info.ext.toLowerCase()); done++}
-    catch(e){console.warn('Download failed', e); failed++}
-  }
-  netErr = `${done} saved to Music/Simple${failed ? `, ${failed} failed` : ''}. Add that folder to see them in your library.`; netStatus();
+  if (netJob) return;
+  const job = netJob = {stop: false}, used = new Map();
+  const items = list.map(t => {
+    const base = `${t.info.artist || 'Unknown'} - ${t.name}`.slice(0, 80), type = t.info.ext.toLowerCase(), key = `${base}.${type}`.toLowerCase();
+    const n = (used.get(key) || 0) + 1; used.set(key, n);
+    return {url: t.murl, name: n === 1 ? `${base}.${type}` : `${base} (${n}).${type}`};
+  });
+  let next = 0, done = 0, failed = 0, painted = 0;
+  const worker = async () => {
+    while (!job.stop && next < items.length){
+      const item = items[next++];
+      try{await window.native.shareDownload(item.url, item.name); done++}
+      catch(e){console.warn('Download failed', e); failed++}
+      if (Date.now() - painted > 200){painted = Date.now(); netErr = `Downloading ${done + failed} of ${items.length}…`; netStatus()}
+    }
+  };
+  netErr = `Downloading 0 of ${items.length}…`; render();
+  await Promise.all([worker(), worker(), worker()]);
+  netJob = null;
+  netErr = `${done} saved to Music/Simple${failed ? `, ${failed} failed` : ''}${job.stop ? ' (cancelled)' : ''}.`; render();
 }
 const netStatus = () => {const el = $('#netMsg'); if (el) el.textContent = netErr};
 
@@ -92,9 +107,9 @@ async function renderNet(m){
     body = `<p class="acts">${group ? '<button class="btn sec sm" data-net="back">Back</button>' : ''}${window.native ? '<button class="btn sm" data-net="dlall">Download these</button>' : ''}<button class="btn sec sm" data-net="off">Disconnect</button></p>
       <h2 dir="auto">${esc(group ? group.name : netRemote.name)}</h2><p><input type="search" id="netFind" placeholder="Search this host (Enter)" value="${esc(netQ)}"></p>
       ${group || find ? '' : netRemote.groups.map((g, i) => `<div class="net-row" data-net="group" data-v="${i}"><span dir="auto">${esc(g.name)}</span><small>${g.list.length} tracks</small></div>`).join('')}
-      ${list.map((t, i) => `<div class="net-row" data-net="play" data-v="${i}"><span dir="auto">${esc(t.name)}</span><small dir="auto">${esc(t.info.artist)}</small>${window.native ? `<button class="btn sec sm" data-net="dl" data-v="${i}">Download</button>` : ''}</div>`).join('')}`;
+      ${list.slice(0, 500).map((t, i) => `<div class="net-row" data-net="play" data-v="${i}"><span dir="auto">${esc(t.name)}</span><small dir="auto">${esc(t.info.artist)}</small>${window.native ? `<button class="btn sec sm" data-net="dl" data-v="${i}">Download</button>` : ''}</div>`).join('')}${list.length > 500 ? `<p class="meta">Showing 500 of ${list.length}. Search to find the rest.</p>` : ''}`;
   }
-  m.innerHTML = `<div class="inner net"><h1>Network</h1><div class="seg">${tab('connected', 'Connected')}${tab('share', status ? 'Sharing (on)' : 'Share')}</div><p class="meta" id="netMsg" role="status">${esc(netErr)}</p>${body}</div>`;
+  m.innerHTML = `<div class="inner net"><h1>Network</h1><div class="seg">${tab('connected', 'Connected')}${tab('share', status ? 'Sharing (on)' : 'Share')}</div><p class="meta" id="netMsg" role="status">${esc(netErr)}</p>${netJob ? '<p><button class="btn sec sm" data-net="cancel">Cancel download</button></p>' : ''}${body}</div>`;
   const find = $('#netFind'); if (find) find.onchange = () => {netQ = find.value; render()};
   const form = $('#netForm');
   if (form) form.onsubmit = async e => {
@@ -113,6 +128,7 @@ async function renderNet(m){
     const el = e.target.closest('[data-net]'); if (!el) return;
     const act = el.dataset.net, v = el.dataset.v;
     if (act === 'tab'){netTab = v; netQ = ''; netErr = ''}
+    else if (act === 'cancel'){if (netJob) netJob.stop = true}
     else if (act === 'back') netOpen = null;
     else if (act === 'group'){netOpen = +v; netQ = ''}
     else if (act === 'off'){netRemote = null; netOpen = null; netErr = ''}

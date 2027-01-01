@@ -44,9 +44,8 @@ function download(url, name, dir) {
   const clean = path.basename(name.replace(/[\\/:*?"<>|\x00-\x1f]/g, '_'));
   if (!AUDIO.test(clean) || !url.startsWith('http://')) return Promise.reject(new Error('Not an audio download'));
   fs.mkdirSync(dir, { recursive: true });
-  const ext = path.extname(clean), stem = clean.slice(0, -ext.length);
-  let file = path.join(dir, clean), n = 2;
-  while (fs.existsSync(file)) file = path.join(dir, `${stem} (${n++})${ext}`);
+  const file = path.join(dir, clean);
+  if (fs.existsSync(file)) return Promise.resolve(file); // saved earlier
   return new Promise((resolve, reject) => {
     const fail = e => fs.rm(file + '.part', { force: true }, () => reject(e));
     http.get(url, res => {

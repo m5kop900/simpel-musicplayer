@@ -143,12 +143,14 @@ fn start(cfg: &Value) -> Result<Value, String> {
     Ok(json!({"urls": urls()}))
 }
 
-/// saves into `dir` without overwriting; only audio names and plain http are accepted
+/// saves into `dir`, skipping what is there; only audio names and plain http are accepted
 fn fetch(url: &str, name: &str, dir: PathBuf) -> Result<String, String> {
     let clean: String = name.chars().map(|c| if "\\/:*?\"<>|".contains(c) || c.is_control() { '_' } else { c }).collect();
     if mime(&clean).is_none() { return Err("Not an audio download".into()) }
     let (host, path) = url.strip_prefix("http://").and_then(|r| r.split_once('/')).ok_or("Bad address")?;
     let err = |e: std::io::Error| e.to_string();
+    let ready = dir.join(&clean);
+    if ready.exists() { return Ok(ready.to_string_lossy().into_owned()) } // saved earlier
     let mut c = TcpStream::connect(host).map_err(err)?;
     c.set_read_timeout(Some(Duration::from_secs(30))).map_err(err)?;
     write!(c, "GET /{path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n").map_err(err)?;
@@ -162,10 +164,8 @@ fn fetch(url: &str, name: &str, dir: PathBuf) -> Result<String, String> {
         if let Some((k, v)) = line.split_once(':') { if k.eq_ignore_ascii_case("content-length") { len = v.trim().parse::<u64>().ok() } }
     }
     fs::create_dir_all(&dir).map_err(err)?;
-    let (stem, ext) = clean.rsplit_once('.').ok_or("No extension")?;
-    let mut file = dir.join(&clean);
-    let mut n = 2;
-    while file.exists() { file = dir.join(format!("{stem} ({n}).{ext}")); n += 1 }
+    let (_, ext) = clean.rsplit_once('.').ok_or("No extension")?;
+    let file = dir.join(&clean);
     let part = file.with_extension(format!("{ext}.part"));
     let done = fs::File::create(&part).and_then(|mut f| std::io::copy(&mut input, &mut f));
     match done {

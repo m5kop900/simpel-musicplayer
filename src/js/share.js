@@ -81,6 +81,37 @@ async function netChosen(){
   return {tracks, playlists: shared};
 }
 
+// picture beside each thing that can be shared: its own cover, else up to four song covers, else the letter
+async function netPaint(m){
+  const byPath = new Map((lib ? lib.all : []).map(t => [t.path, t]));
+  const songs = (kind, key) => {
+    if (kind === 'tracks') return [byPath.get(key)];
+    if (kind === 'dirs') return deep(lib.nodes[key]);
+    if (kind === 'fav') return [...byPath.values()].filter(t => favs.has(tkey(t)));
+    if (kind === 'queue') return queue.map(e => e.track).filter(t => t && !t.remote);
+    return playlistTracks(playlists.find(p => p.name === key));
+  };
+  for (const el of m.querySelectorAll('[data-art]')){
+    const {art, key} = el.dataset, node = art === 'dirs' && lib.nodes[key];
+    let pics = [];
+    if (node){
+      let own = covers[akey(node)];
+      if (!own && (node.coverFile || node.coverUrl)){try{own = covers[akey(node) + '#f'] ||= (node.coverUrl || URL.createObjectURL(await node.coverFile()))}catch(e){}}
+      if (own) pics = [own];
+    }
+    if (!pics.length) for (const t of songs(art, key).slice(0, 12)){
+      const meta = t && await getMeta(t);
+      if (!el.isConnected) return; // the page was redrawn
+      if (meta?.pic && !pics.includes(meta.pic)) pics.push(meta.pic);
+      if (pics.length === 4) break;
+    }
+    if (!pics.length) continue;
+    el.textContent = '';
+    if (pics.length === 1) el.style.backgroundImage = `url("${pics[0]}")`;
+    else {el.classList.add('mos', 'n' + pics.length); el.innerHTML = pics.map(u => `<div style="background-image:url('${u}')"></div>`).join('')}
+  }
+}
+
 async function renderNet(m){
   const status = window.native ? await window.native.shareStatus() : null;
   if (view.kind !== 'net' || q) return;
@@ -90,7 +121,7 @@ async function renderNet(m){
     if (!window.native) body = '<p class="meta">Sharing needs the desktop app.</p>';
     else if (status) body = `<p>Connect to one of these:</p>${status.urls.map(u => `<h2 class="net-url">${esc(u)}</h2>`).join('')}<button class="btn" data-net="stop">Stop sharing</button>`;
     else {
-      const check = (kind, value, label, on) => `<label class="net-check"><input type="checkbox" data-kind="${kind}" value="${esc(value)}" ${on ? 'checked' : ''}> <span dir="auto">${esc(label)}</span></label>`;
+      const check = (kind, value, label, on) => `<label class="net-check"><input type="checkbox" data-kind="${kind}" value="${esc(value)}" ${on ? 'checked' : ''}> ${kind === 'all' ? '' : `<div class="cov sm" data-art="${kind}" data-key="${esc(value)}">${esc(((kind === 'dirs' ? label.split('/').pop() : label)[0] || '').toUpperCase())}</div>`}<span dir="auto">${esc(label)}</span></label>`;
       const find = netQ.toLowerCase();
       const dirs = netShow.has('Folders') && lib ? Object.values(lib.nodes).filter(n => n !== lib.root && n.path.toLowerCase().includes(find)) : [];
       const songs = netShow.has('Songs') && lib ? lib.all.filter(t => t.name.toLowerCase().includes(find)).slice(0, 200) : [];
@@ -133,6 +164,7 @@ async function renderNet(m){
       ${listing ? `<div class="pl-grid">${cards || '<p class="meta">Nothing here.</p>'}</div>` : rows || (folderCards ? '' : '<p class="meta">No songs found.</p>')}${!listing && list.length > 500 ? `<p class="meta">Showing 500 of ${list.length}. Search to find the rest.</p>` : ''}`;
   }
   m.innerHTML = `<div class="inner net wide">${netTab === 'connected' && netRemote ? '' : '<h1>Network</h1>'}<div class="seg">${tab('connected', 'Connected')}${tab('share', status ? 'Sharing (on)' : 'Share')}</div><p class="meta" id="netMsg" role="status">${esc(netErr)}</p>${netJob ? '<p><button class="btn sec sm" data-net="cancel">Cancel download</button></p>' : ''}${body}</div>`;
+  netPaint(m);
   const find = $('#netFind'); if (find) find.onchange = () => {netQ = find.value; render()};
   const form = $('#netForm');
   if (form) form.onsubmit = async e => {

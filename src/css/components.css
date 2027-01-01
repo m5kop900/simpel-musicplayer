@@ -95,3 +95,4 @@ dialog.rename-dialog::backdrop{background:rgba(0,0,0,.42)}
 .qbtn svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round}
 .hi{display:inline-block;vertical-align:-3px;margin-right:8px}
 .pl-back{margin-bottom:20px}
+.inner.settings{max-width:720px;margin-inline:auto}

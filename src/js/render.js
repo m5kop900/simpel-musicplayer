@@ -76,7 +76,7 @@ function renderHome(m){
 
 function renderSettings(m){
   const th = localStorage.getItem('simple.theme') || 'system';
-  m.innerHTML = `<div class="inner"><h1>Settings</h1><p class="meta">Everything is stored on this computer.</p>
+  m.innerHTML = `<div class="inner settings"><h1>Settings</h1><p class="meta">Everything is stored on this computer.</p>
   <section>${lab('Library folders')}${sources.map((s, i) => `<div class="row s"><span class="n">/</span><span class="t">${esc(s.name)}<small>${esc(s.path || 'Chosen in the browser')}</small></span><span class="d">${s.root.count} tracks</span><button class="btn sec sm" data-act="rm" data-s="${i}">Remove</button></div>`).join('') || '<p class="meta">No folders yet.</p>'}
   <p><button class="btn" data-act="open">Add folder</button></p>${Host.persist ? '' : '<p class="meta" style="margin:0">Browsers forget folders after a refresh. The desktop app keeps them.</p>'}</section>
   <section>${lab('Appearance')}<div class="seg">${['system', 'light', 'dark'].map(v => `<button class="${th === v ? 'on' : ''}" data-act="theme" data-v="${v}">${v[0].toUpperCase() + v.slice(1)}</button>`).join('')}</div></section></div>`;
